@@ -2,7 +2,7 @@
 
 All notable changes to MacTiles. Each release's section becomes its GitHub release notes.
 
-## [Unreleased]
+## [1.17.0] - 2026-12-19
 
 ### Added
 - **Hide the tiles with a double-click.** Double-click an empty spot on Start and only the background stays; double-click anywhere, press Esc, start typing or open Start again to bring the tiles back. Also in the right-click menu (*Hide Tiles*). Turn the double-click off in Settings → Behavior.
