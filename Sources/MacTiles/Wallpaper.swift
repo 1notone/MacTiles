@@ -111,7 +111,7 @@ struct BackgroundView: View {
 
     var body: some View {
         let s = store.settings
-        let animating = launcher.tilesLive && motion.allowsMotion
+        let animating = launcher.backgroundLive && motion.allowsMotion
         ZStack {
             Color(hex: s.background)
             switch s.backgroundStyle {

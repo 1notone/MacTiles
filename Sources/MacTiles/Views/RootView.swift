@@ -56,11 +56,26 @@ struct RootView: View {
                     HeaderView(metrics: m)
                     content(m)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .clipped()
+                        .clipShape(ClipWithRoomBelow(room: Metrics.footerHeight))   // tile shadows reach into the footer
                     FooterView(metrics: m)
                 }
                 .padding(insets)
+                .opacity(launcher.tilesHidden ? 0 : 1)
+                .allowsHitTesting(!launcher.tilesHidden)
+                .accessibilityHidden(launcher.tilesHidden)
+                if launcher.tilesHidden {
+                    // Nothing but the background: a double-click anywhere brings the tiles back.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { launcher.revealTiles() }
+                        .contextMenu { BackgroundMenu() }
+                        .accessibilityLabel("Tiles are hidden")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { launcher.revealTiles() }
+                }
             }
+            .contentShape(Rectangle())
+            .modifier(DoubleClickHidesTiles())
         }
         .contentShape(Rectangle())
         .contextMenu { BackgroundMenu() }
@@ -198,23 +213,55 @@ struct FooterView: View {
     }
 }
 
+/// Clips to the view's frame, but lets drawing continue a little way below it.
+struct ClipWithRoomBelow: Shape {
+    let room: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + room))
+    }
+}
+
+/// Double-click an empty spot to hide the tiles. Tiles, buttons and group names handle their
+/// own clicks first, so only empty space gets here.
+@MainActor
+struct DoubleClickHidesTiles: ViewModifier {
+    @EnvironmentObject private var launcher: Launcher
+    @EnvironmentObject private var store: LayoutStore
+
+    func body(content: Content) -> some View {
+        content.gesture(
+            TapGesture(count: 2).onEnded { launcher.hideTiles() },
+            including: store.settings.doubleClickHidesTiles && !launcher.tilesHidden ? .all : .subviews)
+    }
+}
+
 /// Right-click on any empty part of the launcher (not a tile, app or group name).
 @MainActor
 struct BackgroundMenu: View {
     @EnvironmentObject private var launcher: Launcher
 
     var body: some View {
+        if launcher.tilesHidden {
+            Button("Show Tiles") { launcher.revealTiles() }
+            Divider()
+        }
         Button("\(Edition.name) Settings…") { launcher.openSettings() }
         Button("Change Wallpaper…") { launcher.openSettings() }
-        Divider()
-        Menu("Add Live Tile") {
-            ForEach(TileKind.liveKinds) { kind in
-                Button { launcher.addLiveTile(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
+        if !launcher.tilesHidden {
+            Divider()
+            Menu("Add Live Tile") {
+                ForEach(TileKind.liveKinds) { kind in
+                    Button { launcher.addLiveTile(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
+                }
+            }
+            Button("Add Web Tile…") { launcher.addWebTile() }
+            Button("Add Service Tile…") { launcher.addServiceTile() }
+            Button(launcher.showingApps ? "Back to Start" : "All Apps") { launcher.showingApps.toggle() }
+            if !launcher.showingApps {
+                Button("Hide Tiles") { launcher.hideTiles() }
             }
         }
-        Button("Add Web Tile…") { launcher.addWebTile() }
-        Button("Add Service Tile…") { launcher.addServiceTile() }
-        Button(launcher.showingApps ? "Back to Start" : "All Apps") { launcher.showingApps.toggle() }
         Button("Show Desktop") { launcher.showDesktop() }
     }
 }

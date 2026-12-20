@@ -115,6 +115,10 @@ struct SettingsView: View {
                      : "Start appears only when you open it, and disappears when you launch an app.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Double-click an empty spot to hide the tiles", isOn: $store.settings.doubleClickHidesTiles)
+                Text("Shows only the background. Double-click anywhere, press Esc or start typing to bring the tiles back.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle("Show \(Edition.name) in the Dock (click it to open Start)", isOn: $store.settings.showInDock)
             }
 

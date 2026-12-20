@@ -290,6 +290,32 @@ final class TileShapeTests: XCTestCase {
     }
 }
 
+// MARK: - Tile shadows
+
+final class TileShadowRoomTests: XCTestCase {
+    func testEveryShadowFitsBelowTheBottomRow() {
+        for shadow in TileShadow.allCases {
+            let p = shadow.parameters
+            XCTAssertLessThanOrEqual(p.radius * 2 + p.y, Double(Metrics.footerHeight), shadow.title)
+        }
+        let clip = ClipWithRoomBelow(room: 64).path(in: CGRect(x: 0, y: 0, width: 100, height: 50)).boundingRect
+        XCTAssertEqual(clip, CGRect(x: 0, y: 0, width: 100, height: 114))
+    }
+}
+
+// MARK: - Hiding the tiles
+
+final class HideTilesTests: XCTestCase {
+    func testOnByDefaultAndTurningItOffSticks() throws {
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(##"{"background":"#25115A"}"##.utf8))
+        XCTAssertTrue(old.doubleClickHidesTiles)
+        var s = AppSettings()
+        s.doubleClickHidesTiles = false
+        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        XCTAssertFalse(back.doubleClickHidesTiles)
+    }
+}
+
 // MARK: - Group order
 
 final class GroupOrderTests: XCTestCase {

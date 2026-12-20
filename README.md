@@ -136,6 +136,7 @@ Prefer the old behavior where Start disappears completely after you launch somet
 | Running apps | Tiles of running apps show a small dot (Settings → Start screen to turn off) |
 | Tile look | Settings → Tile finish (Flat or Glass), Glass tint, and Tile shadow (None → Strong) |
 | Wallpaper | Settings → Background: Color, Picture or Video (incl. animated GIFs and looping videos), or Live |
+| Hide the tiles | Double-click an empty spot; double-click anywhere (or press Esc) to bring them back |
 | Background color | Settings → pick a preset, or use the color wheel / a hex code for any color |
 
 **Weather** needs a city: Settings → Live tiles → type a city → Find.

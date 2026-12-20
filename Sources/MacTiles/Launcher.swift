@@ -58,6 +58,10 @@ final class Launcher: ObservableObject {
     @Published private(set) var isFront = false
     /// Live tiles should animate and poll: Start is on screen and not covered by other windows.
     @Published private(set) var tilesLive = false
+    /// An animated background should play: like `tilesLive`, but it keeps going while the tiles are hidden.
+    @Published private(set) var backgroundLive = false
+    /// Only the background shows (double-click an empty spot). Double-click anywhere brings the tiles back.
+    @Published private(set) var tilesHidden = false
     /// Space taken by the menu bar and Dock, so content isn't hidden behind them in background mode.
     @Published private(set) var chromeInsets = EdgeInsets()
     @Published var query = ""
@@ -117,6 +121,7 @@ final class Launcher: ObservableObject {
     func show() {
         let w = window ?? makeWindow()
         window = w
+        revealTiles()
         if isFront {
             w.makeKeyAndOrderFront(nil)
             return
@@ -210,6 +215,20 @@ final class Launcher: ObservableObject {
         reactivatePreviousApp()
     }
 
+    /// Hides the tiles and everything around them, leaving only the background.
+    func hideTiles() {
+        guard !tilesHidden, query.isEmpty, !showingApps,
+              webDraft == nil, newsDraft == nil, serviceDraft == nil else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { tilesHidden = true }
+        updateLiveState()
+    }
+
+    func revealTiles() {
+        guard tilesHidden else { return }
+        withAnimation(.easeInOut(duration: 0.25)) { tilesHidden = false }
+        updateLiveState()
+    }
+
     /// Puts Start on the desktop behind all windows, without taking focus.
     private func placeInBackground() {
         let w = window ?? makeWindow()
@@ -289,7 +308,7 @@ final class Launcher: ObservableObject {
 
     /// Opens the "Add a web tile" panel, filled in from the clipboard if it holds a web address.
     func addWebTile(at destination: TileDestination? = nil) {
-        if !isFront { show() }
+        if !isFront || tilesHidden { show() }
         var address = ""
         if let copied = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            let url = WebLink.normalize(copied), WebLink.isFetchable(url), copied.contains(".") {
@@ -299,18 +318,18 @@ final class Launcher: ObservableObject {
     }
 
     func editWebTile(_ tile: Tile) {
-        if !isFront { show() }
+        if !isFront || tilesHidden { show() }
         webDraft = WebTileDraft(tileID: tile.id, address: tile.url ?? "", name: tile.title ?? "", destination: nil)
     }
 
     /// Opens the "Add a service tile" panel (Plex, Pi-hole, Home Assistant…).
     func addServiceTile(at destination: TileDestination? = nil) {
-        if !isFront { show() }
+        if !isFront || tilesHidden { show() }
         serviceDraft = ServiceTileDraft(tileID: nil, integrationID: nil, widget: nil, entity: "", name: "", destination: destination)
     }
 
     func editServiceTile(_ tile: Tile) {
-        if !isFront { show() }
+        if !isFront || tilesHidden { show() }
         serviceDraft = ServiceTileDraft(tileID: tile.id, integrationID: tile.integrationID, widget: tile.widget,
                                         entity: tile.entity ?? "", name: tile.title ?? "", destination: nil)
     }
@@ -340,18 +359,19 @@ final class Launcher: ObservableObject {
 
     /// Opens the News tile panel: choose a feed for a new tile, or change an existing tile's.
     func addNewsTile() {
-        if !isFront { show() }
+        if !isFront || tilesHidden { show() }
         newsDraft = NewsTileDraft(tileID: nil, feed: store.settings.newsFeed, name: "")
     }
 
     func editNewsTile(_ tile: Tile) {
-        if !isFront { show() }
+        if !isFront || tilesHidden { show() }
         newsDraft = NewsTileDraft(tileID: tile.id, feed: store.newsFeed(of: tile), name: tile.title ?? "")
     }
 
     func addLiveTile(_ kind: TileKind) {
         // Each News tile can show its own source, so ask which one.
         if kind == .news { return addNewsTile() }
+        revealTiles()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { store.addLive(kind) }
         hub.refreshStale()
         if tilesLive { hub.setActive(true) }
@@ -377,8 +397,16 @@ final class Launcher: ObservableObject {
     /// Same items as the SwiftUI right-click menu (BackgroundMenu), for AppKit-level clicks.
     func backgroundMenu() -> NSMenu {
         let menu = NSMenu()
+        if tilesHidden {
+            menu.addItem(ActionMenuItem("Show Tiles") { [weak self] in self?.revealTiles() })
+            menu.addItem(.separator())
+        }
         menu.addItem(ActionMenuItem("\(Edition.name) Settings…") { [weak self] in self?.openSettings() })
         menu.addItem(ActionMenuItem("Change Wallpaper…") { [weak self] in self?.openSettings() })
+        if tilesHidden {
+            menu.addItem(ActionMenuItem("Show Desktop") { [weak self] in self?.showDesktop() })
+            return menu
+        }
         menu.addItem(.separator())
         let live = NSMenuItem(title: "Add Live Tile", action: nil, keyEquivalent: "")
         let liveMenu = NSMenu()
@@ -392,6 +420,9 @@ final class Launcher: ObservableObject {
         menu.addItem(ActionMenuItem("Add Web Tile…") { [weak self] in self?.addWebTile() })
         menu.addItem(ActionMenuItem("Add Service Tile…") { [weak self] in self?.addServiceTile() })
         menu.addItem(ActionMenuItem(showingApps ? "Back to Start" : "All Apps") { [weak self] in self?.showingApps.toggle() })
+        if !showingApps {
+            menu.addItem(ActionMenuItem("Hide Tiles") { [weak self] in self?.hideTiles() })
+        }
         menu.addItem(ActionMenuItem("Show Desktop") { [weak self] in self?.showDesktop() })
         return menu
     }
@@ -487,10 +518,12 @@ final class Launcher: ObservableObject {
 
     /// Live tiles run only when Start can actually be seen.
     private func updateLiveState() {
-        var live = false
+        var visible = false
         if let w = window, isOnScreen {
-            live = isFront || w.occlusionState.contains(.visible)
+            visible = isFront || w.occlusionState.contains(.visible)
         }
+        if visible != backgroundLive { backgroundLive = visible }
+        let live = visible && !tilesHidden
         if live != tilesLive {
             tilesLive = live
             hub.setActive(live)
@@ -592,7 +625,8 @@ final class Launcher: ObservableObject {
         }
 
         if event.keyCode == 53 {   // Escape
-            if !query.isEmpty { query = "" }
+            if tilesHidden { revealTiles() }
+            else if !query.isEmpty { query = "" }
             else if showingApps { showingApps = false }
             else if isFront { dismiss(restoreFocus: true) }
             else { return event }
@@ -608,6 +642,7 @@ final class Launcher: ObservableObject {
         case .submit:
             launchFirstResult()
         default:
+            revealTiles()
             query = TypeToSearch.apply(action, to: query)
         }
         return nil

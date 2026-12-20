@@ -102,7 +102,9 @@ struct StartTilesView: View {
             .padding(.top, 8)
         }
         .scrollIndicators(.hidden)
+        .scrollClipDisabled()               // or the bottom row's shadows are cut off at the tiles' edge
         .contextMenu { BackgroundMenu() }   // empty space between and beyond groups
+        .modifier(DoubleClickHidesTiles())
     }
 }
 

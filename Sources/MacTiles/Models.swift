@@ -323,6 +323,7 @@ struct AppSettings: Codable, Equatable {
     var calendarEvents = false
     var keepOnDesktop = true      // Start stays behind your apps, Windows 8 style
     var showInDock = true         // the Dock icon acts as the Start button
+    var doubleClickHidesTiles = true     // double-click an empty spot: only the background stays
     var tileShape = TileShape.square
     var backgroundStyle = BackgroundStyle.color
     var wallpaperFile: String?           // a file in Application Support/MacTiles/Wallpapers (or an absolute path)
@@ -339,7 +340,7 @@ struct AppSettings: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case userName, background, tileScale, iconColoredTiles, hotKey, hotCorner, hotCornerToggles
         case weatherCity, weatherLat, weatherLon, weatherPostalCode, fahrenheit, newsFeed, photosFolder, photosFolderBookmark, calendarEvents
-        case keepOnDesktop, showInDock, tileShape
+        case keepOnDesktop, showInDock, doubleClickHidesTiles, tileShape
         case backgroundStyle, wallpaperFile, liveWallpaper, wallpaperDim
         case tileFinish, glassTint, tileShadow, showRunningIndicator
         case integrations
@@ -369,6 +370,7 @@ struct AppSettings: Codable, Equatable {
         calendarEvents = get(.calendarEvents, d.calendarEvents)
         keepOnDesktop = get(.keepOnDesktop, d.keepOnDesktop)
         showInDock = get(.showInDock, d.showInDock)
+        doubleClickHidesTiles = get(.doubleClickHidesTiles, d.doubleClickHidesTiles)
         tileShape = get(.tileShape, d.tileShape)
         backgroundStyle = get(.backgroundStyle, d.backgroundStyle)
         wallpaperFile = try? c.decodeIfPresent(String.self, forKey: .wallpaperFile)
